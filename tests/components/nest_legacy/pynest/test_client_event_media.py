@@ -244,8 +244,9 @@ def _history_response(
     does for an event that is still going on.
     """
     history = _HISTORY_RESPONSE()
+    window = history.cameraEventWindow.add()
     for event_id, start, end in events:
-        event = history.cameraEventWindow.cameraEvent.add(eventId=event_id)
+        event = window.cameraEvent.add(eventId=event_id)
         event.eventType.append(
             _HISTORY_RESPONSE.CameraEventTimeWindow.EventType.EVENT_MOTION
         )
@@ -972,11 +973,10 @@ async def test_protobuf_event_manifest_not_found_is_not_an_error(
     await _list_events(google_client, aioclient_mock)
     aioclient_mock.get(MANIFEST_URL, status=HTTPStatus.NOT_FOUND)
 
-    with caplog.at_level(logging.DEBUG):
-        async with google_client.async_get_camera_event_media_stream(
-            _protobuf_camera(), "event-1", format="mp4"
-        ) as response:
-            assert response is None
+    async with google_client.async_get_camera_event_media_stream(
+        _protobuf_camera(), "event-1", format="mp4"
+    ) as response:
+        assert response is None
 
     assert "not found" in caplog.text
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
@@ -1185,10 +1185,7 @@ async def test_protobuf_event_audio_over_the_size_limit(
     audio = _audio_segment(_fragment(1, 0, b"AUDIO-1"))
     video = _serve_clip_with_audio(aioclient_mock, content=audio)
 
-    with (
-        patch.object(client_module, "_MAX_EVENT_CLIP_BYTES", len(video) + 8),
-        caplog.at_level(logging.DEBUG),
-    ):
+    with patch.object(client_module, "_MAX_EVENT_CLIP_BYTES", len(video) + 8):
         assert await _get_clip(google_client) == video
 
     assert _audio_fetched(aioclient_mock)
